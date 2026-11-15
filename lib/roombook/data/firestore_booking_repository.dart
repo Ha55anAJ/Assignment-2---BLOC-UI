@@ -52,7 +52,6 @@ class FirestoreBookingRepository implements BookingRepository {
   @override
   Stream<List<Booking>> watchUpcoming(String uid, DateTime now) => _bookings
       .where('userId', isEqualTo: uid)
-      .where('status', isEqualTo: 'active')
       .where('slotEnd', isGreaterThan: Timestamp.fromDate(now))
       .orderBy('slotEnd')
       .snapshots()
@@ -92,7 +91,9 @@ class FirestoreBookingRepository implements BookingRepository {
 
     // The callback can run again if another client changes a document we read.
     // Keep UI changes outside it, and finish every read before making writes.
-    await _db.runTransaction((transaction) async {
+    final failure = await _db.runTransaction<BookingException?>((
+      transaction,
+    ) async {
       final now = DateTime.now();
       final day = libraryDay(start);
       final today = libraryDay(now);
@@ -104,7 +105,7 @@ class FirestoreBookingRepository implements BookingRepository {
           day.isBefore(today) ||
           day.difference(today).inDays > 6 ||
           !validTime) {
-        throw slotUnavailable;
+        return slotUnavailable;
       }
 
       Future<Booking?> readHold(
@@ -120,14 +121,19 @@ class FirestoreBookingRepository implements BookingRepository {
 
       // Every client uses the same lock for this room and start time.
       final previous = await readHold(slot);
-      if (previous?.statusAt(now) == 'active') throw slotTaken;
+      if (previous?.statusAt(now) == 'active') return slotTaken;
       final currentHolds = <Booking?>[];
       for (final hold in holdRefs) {
         currentHolds.add(await readHold(hold));
       }
       // FlutterFire transactions read document references. Two fixed holds
       // let the transaction check the entire per-user cap across all dates.
-      final holdIndex = availableHold(currentHolds, now);
+      final int holdIndex;
+      try {
+        holdIndex = availableHold(currentHolds, now);
+      } on BookingException catch (error) {
+        return error;
+      }
 
       transaction.set(newBooking, {
         'roomId': room.id,
@@ -142,22 +148,30 @@ class FirestoreBookingRepository implements BookingRepository {
       });
       transaction.set(slot, {'bookingId': newBooking.id});
       transaction.set(holdRefs[holdIndex], {'bookingId': newBooking.id});
+      return null;
     });
+    // Report domain errors outside the SDK callback so FlutterFire preserves
+    // the message on every platform, including the web JavaScript bridge.
+    if (failure != null) throw failure;
   }
 
   @override
   Future<void> cancel(Student student, String bookingId) async {
-    await _db.runTransaction((transaction) async {
+    final failure = await _db.runTransaction<BookingException?>((
+      transaction,
+    ) async {
       final reference = _bookings.doc(bookingId);
       final snapshot = await transaction.get(reference);
-      if (!snapshot.exists) throw cannotCancel;
+      if (!snapshot.exists) return cannotCancel;
       final booking = _booking(snapshot);
       if ((!student.isAdmin && booking.userId != student.uid) ||
           !booking.canCancelAt(DateTime.now(), asAdmin: student.isAdmin)) {
-        throw cannotCancel;
+        return cannotCancel;
       }
       // The next transaction can reuse both pointers once it reads this status.
       transaction.update(reference, {'status': 'cancelled'});
+      return null;
     });
+    if (failure != null) throw failure;
   }
 }

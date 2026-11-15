@@ -40,21 +40,41 @@ class MyBookings extends ConsumerWidget {
                       child: const Text('Could not load bookings. Retry'),
                     ),
                   ],
-                  data: (items) => items.isEmpty
-                      ? [const Text('You have no upcoming bookings.')]
-                      : [
-                          for (final booking in items)
-                            _BookingTile(
-                              booking: booking,
-                              name: names[booking.roomId],
-                              now: now,
-                              onCancel:
-                                  busy ||
-                                      !booking.canCancelAt(now, asAdmin: false)
-                                  ? null
-                                  : () => _cancel(context, ref, booking),
-                            ),
-                        ],
+                  data: (items) {
+                    final active = items.where(
+                      (item) => item.statusAt(now) == 'active',
+                    );
+                    final cancelled = items.where(
+                      (item) => item.status == 'cancelled',
+                    );
+                    return [
+                      if (active.isEmpty)
+                        const Text('You have no upcoming bookings.'),
+                      for (final booking in active)
+                        _BookingTile(
+                          booking: booking,
+                          name: names[booking.roomId],
+                          now: now,
+                          onCancel:
+                              busy || !booking.canCancelAt(now, asAdmin: false)
+                              ? null
+                              : () => _cancel(context, ref, booking),
+                        ),
+                      if (cancelled.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          'Cancelled',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        for (final booking in cancelled)
+                          _BookingTile(
+                            booking: booking,
+                            name: names[booking.roomId],
+                            now: now,
+                          ),
+                      ],
+                    ];
+                  },
                 ),
             const SizedBox(height: 24),
             Text(

@@ -2,14 +2,24 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/firebase_session.dart';
 import '../data/firestore_booking_repository.dart';
 import '../domain/booking.dart';
 
+final firebaseAppProvider = Provider((ref) => Firebase.app());
+
+final firestoreProvider = Provider(
+  (ref) => FirebaseFirestore.instanceFor(app: ref.watch(firebaseAppProvider)),
+);
+
 final sessionProvider = Provider(
-  (ref) => FirebaseSession(FirebaseAuth.instance, FirebaseFirestore.instance),
+  (ref) => FirebaseSession(
+    FirebaseAuth.instanceFor(app: ref.watch(firebaseAppProvider)),
+    ref.watch(firestoreProvider),
+  ),
 );
 
 final accountProvider = StreamProvider(
@@ -21,7 +31,7 @@ final studentProvider = StreamProvider.autoDispose.family<Student?, String>(
 );
 
 final repositoryProvider = Provider<BookingRepository>(
-  (ref) => FirestoreBookingRepository(FirebaseFirestore.instance),
+  (ref) => FirestoreBookingRepository(ref.watch(firestoreProvider)),
 );
 
 final roomsProvider = StreamProvider.autoDispose(

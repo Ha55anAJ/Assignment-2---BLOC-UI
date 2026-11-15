@@ -31,10 +31,6 @@
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "status",
-          "order": "ASCENDING"
-        },
-        {
           "fieldPath": "slotEnd",
           "order": "ASCENDING"
         }

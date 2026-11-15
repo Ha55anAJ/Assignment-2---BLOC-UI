@@ -123,6 +123,14 @@ scheduled Cloud Function to persist expiry.
   `booking.dart`, the slot labels, the time validation in `rules.txt` and
   the tests around the last start and expiry.
 
+### Transaction issue reproduced during development
+
+During the two-session test, one transaction won the slot, but an exception
+thrown inside the losing callback could cross FlutterFire's web bridge as a
+generic error. The repository now returns the expected failure from the
+transaction, then throws it on the Dart side so the notifier can display the
+specific message.
+
 ### Personal design note
 
 Add 3–5 bullets in your own words after reproducing the race. Record the bug

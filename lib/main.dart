@@ -6,24 +6,37 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'firebase_options.dart';
 import 'roombook/presentation/auth_screen.dart';
+import 'roombook/presentation/providers.dart';
 
 Future<void> main() async {
   // Firebase needs the Flutter engine before plugin calls can be made.
   WidgetsFlutterBinding.ensureInitialized();
   const emulatorHost = String.fromEnvironment('EMULATOR_HOST');
   final options = DefaultFirebaseOptions.currentPlatform;
-  await Firebase.initializeApp(
+  final app = await Firebase.initializeApp(
+    name: emulatorHost.isEmpty ? null : 'demo-iba-roombook',
     options: emulatorHost.isEmpty
         ? options
-        : options.copyWith(projectId: 'demo-iba-roombook'),
+        : options.copyWith(
+            apiKey: 'demo-api-key',
+            projectId: 'demo-iba-roombook',
+            authDomain: 'demo-iba-roombook.firebaseapp.com',
+          ),
   );
 
   if (emulatorHost.isNotEmpty) {
-    FirebaseFirestore.instance.useFirestoreEmulator(emulatorHost, 8080);
-    await FirebaseAuth.instance.useAuthEmulator(emulatorHost, 9099);
+    await FirebaseAuth.instanceFor(app: app)
+        .useAuthEmulator(emulatorHost, 9099);
+    FirebaseFirestore.instanceFor(app: app)
+        .useFirestoreEmulator(emulatorHost, 8080);
   }
 
-  runApp(const ProviderScope(child: RoomBookApp()));
+  runApp(
+    ProviderScope(
+      overrides: [firebaseAppProvider.overrideWithValue(app)],
+      child: const RoomBookApp(),
+    ),
+  );
 }
 
 class RoomBookApp extends StatelessWidget {

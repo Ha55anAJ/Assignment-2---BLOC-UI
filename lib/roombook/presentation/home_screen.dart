@@ -22,6 +22,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final student = widget.student;
+    final busy = ref.watch(bookingActionProvider).isLoading;
     final now = ref.watch(clockProvider).asData?.value ?? DateTime.now();
     final today = libraryDay(now);
     final lastDay = today.add(const Duration(days: 6));
@@ -47,12 +48,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('IBA RoomBook'),
+        bottom: busy
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(4),
+                child: LinearProgressIndicator(),
+              )
+            : null,
         actions: [
           IconButton(
             tooltip: 'Sign out',
-            onPressed: ref.watch(bookingActionProvider).isLoading
-                ? null
-                : ref.read(sessionProvider).signOut,
+            onPressed: busy ? null : ref.read(sessionProvider).signOut,
             icon: const Icon(Icons.logout),
           ),
         ],
