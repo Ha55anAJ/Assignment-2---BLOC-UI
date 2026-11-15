@@ -1,0 +1,187 @@
+rules_version = '2';
+
+// Security rules for the Campus Lost & Found app.
+//
+// There is no sign-in in this assignment, so anyone with the app can read,
+// post and delete. The rules still protect the shape of the data:
+//   - a new item must have every field, with sensible lengths, and start as
+//     Lost or Found;
+//   - the only allowed update is Lost/Found -> Claimed, touching nothing but
+//     status and claimedAt. Together with the transaction in the app, this
+//     means an item can be claimed once and never "un-claimed".
+//
+// Deploy with: firebase deploy --only firestore:rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isText(value, maxLength) {
+      return value is string
+        && value.trim().size() > 0
+        && value.size() <= maxLength;
+    }
+
+    function isValidNewItem(item) {
+      return item.keys().hasAll(['title', 'category', 'location', 'status',
+                                 'description', 'postedBy', 'createdAt'])
+        && item.keys().hasOnly(['title', 'category', 'location', 'status',
+                                'description', 'postedBy', 'createdAt',
+                                'claimedAt'])
+        && isText(item.title, 60)
+        && isText(item.category, 30)
+        && isText(item.location, 80)
+        && isText(item.description, 300)
+        && isText(item.postedBy, 60)
+        && item.status in ['Lost', 'Found']
+        && item.createdAt is timestamp
+        && item.get('claimedAt', null) == null;
+    }
+
+    match /items/{itemId} {
+      allow read: if true;
+
+      allow create: if isValidNewItem(request.resource.data);
+
+      allow update: if resource.data.status in ['Lost', 'Found']
+        && request.resource.data.status == 'Claimed'
+        && request.resource.data.claimedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'claimedAt']);
+
+      allow delete: if true;
+    }
+
+    // Marker written once by the in-app seed script.
+    match /meta/seed {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['seededAt', 'count']);
+    }
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function own(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function profile(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function isAdmin() {
+      return signedIn() && get(profile(request.auth.uid)).data.role == 'admin';
+    }
+
+    function allowedEmail() {
+      return signedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower().matches('[^@]+@([a-z0-9-]+[.])*iba[.]edu[.]pk');
+    }
+
+    function bookingPath(id) {
+      return /databases/$(database)/documents/bookings/$(id);
+    }
+
+    function lockPath(key) {
+      return /databases/$(database)/documents/slotLocks/$(key);
+    }
+
+    function holdPath(uid, seat) {
+      return /databases/$(database)/documents/bookingLimits/$(uid)/holds/$(seat);
+    }
+
+    function slotId(b) {
+      return b.roomId + '_' + string(b.slotStart.toMillis());
+    }
+
+    function twoDigits(n) {
+      return n < 10 ? '0' + string(n) : string(n);
+    }
+
+    function dateKey(local) {
+      return string(local.year()) + '-' + twoDigits(local.month()) + '-' + twoDigits(local.day());
+    }
+
+    function validTimes(b) {
+      let local = b.slotStart + duration.value(5, 'h');
+      let nowLocal = request.time + duration.value(5, 'h');
+      let windowEnd = nowLocal.date() + duration.value(7, 'd');
+      return b.date == dateKey(local)
+        && b.slotStart > request.time
+        && local < windowEnd
+        && local.hours() >= 9 && local.hours() < 21
+        && local.minutes() in [0, 30] && local.seconds() == 0
+        && local.nanos() == 0
+        && b.slotEnd == b.slotStart + duration.value(30, 'm');
+    }
+
+    function newBookingIsValid(b, id) {
+      return b.keys().hasOnly(['roomId', 'date', 'slotStart', 'slotEnd',
+          'userId', 'userName', 'status', 'createdAt', 'hold'])
+        && own(b.userId) && allowedEmail()
+        && b.roomId is string && exists(/databases/$(database)/documents/rooms/$(b.roomId))
+        && b.userName == get(profile(b.userId)).data.name
+        && b.status == 'active' && b.createdAt == request.time
+        && b.slotStart is timestamp && b.slotEnd is timestamp && validTimes(b)
+        && b.hold in ['0', '1']
+        && getAfter(lockPath(slotId(b))).data.bookingId == id
+        && getAfter(holdPath(b.userId, b.hold)).data.bookingId == id;
+    }
+
+    function oldBookingEnded() {
+      let old = get(bookingPath(resource.data.bookingId)).data;
+      return old.status != 'active' || old.slotEnd <= request.time;
+    }
+
+    // A pointer can only be written together with a new booking.
+    function pointsToNewBooking(id) {
+      let path = bookingPath(id);
+      return request.resource.data.keys().hasOnly(['bookingId'])
+        && !exists(path)
+        && own(getAfter(path).data.userId);
+    }
+
+    match /rooms/{roomId} {
+      allow read: if signedIn();
+    }
+
+    match /users/{uid} {
+      allow read: if own(uid);
+      allow create: if own(uid) && allowedEmail()
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'name', 'role'])
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && isText(request.resource.data.name, 60)
+        && request.resource.data.role == 'student';
+      allow update: if own(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && isText(request.resource.data.name, 60);
+    }
+
+    match /bookings/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && newBookingIsValid(request.resource.data, id);
+      allow update: if signedIn()
+        && resource.data.status == 'active' && resource.data.slotEnd > request.time
+        && request.resource.data.status == 'cancelled'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && ((own(resource.data.userId) && resource.data.slotStart > request.time) || isAdmin());
+    }
+
+    match /slotLocks/{key} {
+      allow get: if signedIn();
+      allow create, update: if signedIn()
+        && pointsToNewBooking(request.resource.data.bookingId)
+        && slotId(getAfter(bookingPath(request.resource.data.bookingId)).data) == key
+        && (resource == null || oldBookingEnded());
+    }
+
+    match /bookingLimits/{uid}/holds/{seat} {
+      allow get: if own(uid);
+      allow create, update: if own(uid) && seat in ['0', '1']
+        && pointsToNewBooking(request.resource.data.bookingId)
+        && getAfter(bookingPath(request.resource.data.bookingId)).data.hold == seat
+        && (resource == null || oldBookingEnded());
+    }
+  }
+}
