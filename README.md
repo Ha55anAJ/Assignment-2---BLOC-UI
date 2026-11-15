@@ -55,9 +55,7 @@ prove ownership. A production app should also require a verified IBA email.
 
 ## Room seed
 
-The working roll-number suffix is **9060**, inferred from the IBA email in the
-repo’s Git configuration. Confirm the suffix before using these seed values for
-submission. Capacity is `(9060 % 8) + 2 = 6` on both floors.
+The ERP suffix is **9060**. Capacity is `(9060 % 8) + 2 = 6` on both floors.
 
 | Document ID and name | Floor | Capacity |
 | --- | --- | --- |
@@ -125,11 +123,13 @@ scheduled Cloud Function to persist expiry.
 
 ### Transaction issue reproduced during development
 
-During the two-session test, one transaction won the slot, but an exception
-thrown inside the losing callback could cross FlutterFire's web bridge as a
-generic error. The repository now returns the expected failure from the
-transaction, then throws it on the Dart side so the notifier can display the
-specific message.
+The emulator sometimes rejected a stale commit as permission denied before
+the SDK could retry it. The repository now starts one fresh transaction on
+that error. If the slot lock was taken, the second attempt returns the
+booking conflict. If Firestore rejects the operation again, the error surfaces
+normally. Domain failures are returned from the transaction and thrown in
+Dart after it finishes so the notifier receives the same message on the web.
+
 
 ### Personal design note
 
