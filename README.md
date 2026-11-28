@@ -1,45 +1,17 @@
-# Posts
+# grocery_list
 
-A Flutter app that fetches posts from
-[JSONPlaceholder](https://jsonplaceholder.typicode.com/posts) and shows them in
-a pull-to-refresh list. Built with Clean Architecture and `flutter_bloc` for
-the IBA course *Application Development for Mobile Devices (CSE-450)*,
-Assignment 2.
+A new Flutter project.
 
-## Structure
+## Getting Started
 
-```
-lib/
-  core/theme/                  Colors, fonts and ThemeData
-  features/posts/
-    domain/                    Pure Dart: no Flutter, http or json
-      entities/post.dart
-      failures/failure.dart
-      repositories/post_repository.dart
-      usecases/get_posts.dart
-    data/
-      models/post_model.dart                    Post + fromJson
-      datasources/post_remote_data_source.dart  http calls
-      repositories/post_repository_impl.dart    Errors -> Failures
-    presentation/
-      bloc/                    PostBloc, FetchPosts, PostState
-      pages/                   Posts list and post detail
-      widgets/                 Card, avatar, skeleton, error view
-```
+This project is a starting point for a Flutter application.
 
-Dependencies point inward: presentation and data depend on domain, and domain
-depends on nothing. `main.dart` wires the layers together.
+A few resources to get you started if this is your first Flutter project:
 
-## Run
+- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
+- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
+- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
 
-```bash
-flutter pub get
-flutter run
-```
-
-## Test
-
-```bash
-flutter analyze
-flutter test
-```
+For help getting started with Flutter development, view the
+[online documentation](https://docs.flutter.dev/), which offers tutorials,
+samples, guidance on mobile development, and a full API reference.
