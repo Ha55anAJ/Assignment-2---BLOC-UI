@@ -1,0 +1,38 @@
+00:00 +0: loading test/features/grocery/view/grocery_list_page_golden_test.dart
+00:00 +0: loaded grocery list matches the golden file
+══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+The following assertion was thrown while running async test code:
+Golden "goldens/grocery_list_loaded.png": Pixel test failed, 20.13%, 48302px diff detected.
+Failure feedback can be found at
+test/features/grocery/view/failures
+
+When the exception was thrown, this was the stack:
+#0      LocalFileComparator.compare (package:flutter_test/src/_goldens_io.dart:108:5)
+<asynchronous suspension>
+#1      MatchesGoldenFile.matchAsync.<anonymous closure> (package:flutter_test/src/_matchers_io.dart:124:32)
+<asynchronous suspension>
+<asynchronous suspension>
+#3      _expect.<anonymous closure> (package:matcher/src/expect/expect.dart:153:17)
+<asynchronous suspension>
+<asynchronous suspension>
+#5      expectLater.<anonymous closure> (package:flutter_test/src/widget_tester.dart:508:19)
+<asynchronous suspension>
+#6      main.<anonymous closure> (file://test/features/grocery/view/grocery_list_page_golden_test.dart:19:5)
+<asynchronous suspension>
+#7      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#8      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1953:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided 3 frames from dart:async and package:stack_trace)
+
+The exception was caught asynchronously.
+════════════════════════════════════════════════════════════════════════════════════════════════════
+00:00 +0 -1: loaded grocery list matches the golden file [E]
+  Test failed. See exception logs above.
+  The test description was: loaded grocery list matches the golden file
+  
+00:00 +0 -1: Some tests failed.
+
+Failing tests:
+  test/features/grocery/view/grocery_list_page_golden_test.dart: loaded grocery list matches the golden file

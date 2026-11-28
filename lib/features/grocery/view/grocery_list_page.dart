@@ -67,7 +67,7 @@ class GroceryListPage extends StatelessWidget {
                 final item = items[index];
                 return Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
+                    horizontal: 24,
                     vertical: 4,
                   ),
                   child: Card(
